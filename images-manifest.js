@@ -1,12 +1,53 @@
-window.IMAGE_MANIFEST = {
-  "dio": {
-    "isVideo": false,
-    "name": "dio.jpg",
-    "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1920' height='1080'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%231a103c'/%3E%3Cstop offset='50%25' stop-color='%235b21b6'/%3E%3Cstop offset='100%25' stop-color='%230ea5e9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100%25' height='100%25' fill='url(%23g)'/%3E%3C/svg%3E"
-  },
-  "rukia": {
-    "isVideo": false,
-    "name": "rukia.jpg",
-    "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1920' height='1080'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%230f172a'/%3E%3Cstop offset='50%25' stop-color='%230284c7'/%3E%3Cstop offset='100%25' stop-color='%2393c5fd'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100%25' height='100%25' fill='url(%23g)'/%3E%3C/svg%3E"
+(function () {
+  const palettes = [
+    ["#1a103c", "#5b21b6", "#0ea5e9"],
+    ["#0f172a", "#0284c7", "#93c5fd"],
+    ["#1e1b4b", "#be185d", "#fb7185"],
+    ["#064e3b", "#0d9488", "#5eead4"],
+    ["#1f1135", "#7c3aed", "#ec4899"],
+    ["#172554", "#2563eb", "#38bdf8"],
+    ["#3b0764", "#9333ea", "#f472b6"],
+    ["#27272a", "#ea580c", "#fbbf24"],
+    ["#0c4a6e", "#0891b2", "#67e8f9"],
+    ["#31102f", "#e11d48", "#fb923c"]
+  ];
+
+  const cache = {};
+  function makeEntry(key) {
+    if (cache[key]) return cache[key];
+    let h = 0;
+    for (let i = 0; i < key.length; i++) {
+      h = (h * 31 + key.charCodeAt(i)) >>> 0;
+    }
+    const [c1, c2, c3] = palettes[h % palettes.length];
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${c1}"/><stop offset="50%" stop-color="${c2}"/><stop offset="100%" stop-color="${c3}"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/></svg>`;
+    const encoded = encodeURIComponent(svg).replace(/[()']/g, (c) => "%" + c.charCodeAt(0).toString(16));
+    return (cache[key] = {
+      isVideo: false,
+      name: key + ".jpg",
+      src: "data:image/svg+xml," + encoded
+    });
   }
-};
+
+  const ignore = new Set(["then", "toJSON", "__esModule", "length", "constructor", "prototype"]);
+  const isKey = (p) => typeof p === "string" && !ignore.has(p) && !(p in Object.prototype);
+  const base = { dio: makeEntry("dio"), rukia: makeEntry("rukia") };
+
+  window.IMAGE_MANIFEST = new Proxy(base, {
+    get(target, prop, receiver) {
+      if (Object.prototype.hasOwnProperty.call(target, prop)) return target[prop];
+      if (!isKey(prop)) return Reflect.get(target, prop, receiver);
+      return makeEntry(prop);
+    },
+    has(target, prop) {
+      return isKey(prop) ? true : Reflect.has(target, prop);
+    },
+    getOwnPropertyDescriptor(target, prop) {
+      if (Object.prototype.hasOwnProperty.call(target, prop)) {
+        return Reflect.getOwnPropertyDescriptor(target, prop);
+      }
+      if (!isKey(prop)) return Reflect.getOwnPropertyDescriptor(target, prop);
+      return { enumerable: true, configurable: true, writable: true, value: makeEntry(prop) };
+    }
+  });
+})();
