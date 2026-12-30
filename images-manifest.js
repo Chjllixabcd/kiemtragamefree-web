@@ -1,4 +1,35 @@
 (function () {
+  // 1. Bỏ qua lệnh gọi thẳng API Epic (xóa 2 lỗi CORS, web tự đọc games.json)
+  if (typeof window.fetch === "function") {
+    const origFetch = window.fetch.bind(window);
+    window.fetch = function (input, init) {
+      const url = typeof input === "string" ? input : (input && (input.url || input.href)) || "";
+      if (url.includes("epicgames.com/freeGamesPromotions")) {
+        return Promise.reject(new TypeError("Skipped direct Epic API"));
+      }
+      return origFetch(input, init);
+    };
+  }
+
+  // 2. Tắt đăng ký Service Worker đang thiếu file (xóa lỗi 404 script)
+  try {
+    if (navigator.serviceWorker && typeof navigator.serviceWorker.register === "function") {
+      navigator.serviceWorker.register = function () {
+        return Promise.resolve({
+          scope: "/",
+          active: null,
+          installing: null,
+          waiting: null,
+          update: function () { return Promise.resolve(); },
+          unregister: function () { return Promise.resolve(true); },
+          addEventListener: function () {},
+          removeEventListener: function () {}
+        });
+      };
+    }
+  } catch (e) {}
+
+  // 3. Tự tạo nền màu chuyển sắc cho cả 200 nhân vật (không còn lỗi 404 ảnh)
   const palettes = [
     ["#1a103c", "#5b21b6", "#0ea5e9"],
     ["#0f172a", "#0284c7", "#93c5fd"],
