@@ -1,0 +1,41 @@
+name: Update Free Games
+
+on:
+  schedule:
+    # Gio UTC -> VN (+7): 11:08, 22:08, 23:08 hang ngay
+    - cron: '8 4,15,16 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-free-games
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Fetch Epic and Steam free games
+        run: node scripts/update-games.mjs
+
+      - name: Commit and push updated data
+        run: |
+          if [ -n "$(git status --porcelain games.json data.json data.js)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add games.json data.json data.js
+            git commit -m "chore: auto update free games"
+            git push
+          else
+            echo "Khong co thay doi moi."
+          fi
